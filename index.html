@@ -1,38 +1,70 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>نظام الكافيه</title>
-<style>*{box-sizing:border-box}body{margin:0;font-family:Arial;background:#f4f4f4;color:#222}header{background:#432818;color:#fff;padding:18px;text-align:center;font-size:23px;font-weight:bold}nav{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;background:#fff;padding:7px;position:sticky;top:0;z-index:5}nav button{border:0;border-radius:8px;padding:10px 3px;font-weight:bold}nav .on,.primary{background:#432818;color:#fff}.page{display:none;max-width:850px;margin:auto;padding:12px}.page.on{display:block}.card{background:#fff;border-radius:13px;padding:14px;margin-bottom:12px;box-shadow:0 1px 5px #ddd}input,select{width:100%;padding:11px;border:1px solid #ccc;border-radius:8px;margin:4px 0 8px;font-size:16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.row{display:flex;justify-content:space-between;align-items:center;gap:7px;padding:10px 0;border-bottom:1px solid #eee}.actions{display:flex;gap:5px;flex-wrap:wrap}.green{background:#2d7d46;color:white}.red{background:#b73535;color:white}.gray{background:#eee}.muted{font-size:13px;color:#777}.stat{font-size:18px;padding:9px 0}.total{font-size:22px;font-weight:bold}.empty{text-align:center;color:#777;padding:18px}.warn{color:#b36b00;font-weight:bold}.profit{font-size:25px;font-weight:bold}</style></head><body>
-<header>☕ نظام إدارة الكافيه</header>
-<nav><button id="ndashboard" class="on" onclick="go('dashboard')">الرئيسية</button><button id="nproducts" onclick="go('products')">الأصناف</button><button id="norders" onclick="go('orders')">الطلبات</button><button id="nsales" onclick="go('sales')">المبيعات</button><button id="nexpenses" onclick="go('expenses')">المصروفات</button><button id="nshifts" onclick="go('shifts')">الورديات</button></nav>
-<section id="dashboard" class="page on"><div class="card"><h2>لوحة التحكم</h2><div id="dash"></div></div></section>
-<section id="products" class="page"><div class="card"><h2>إضافة صنف</h2><input id="pn" placeholder="اسم الصنف"><div class="grid"><input id="pp" type="number" min="0" placeholder="السعر"><input id="ps" type="number" min="0" placeholder="المخزون"></div><input id="pl" type="number" min="0" value="5" placeholder="حد تنبيه المخزون"><button class="primary" style="width:100%" onclick="addP()">حفظ الصنف</button></div><div class="card"><h3>الأصناف</h3><div id="plist"></div></div></section>
-<section id="orders" class="page"><div class="card"><h2>طلب جديد</h2><select id="op"></select><input id="oq" type="number" min="1" value="1"><button class="primary" style="width:100%" onclick="addCart()">إضافة</button></div><div class="card"><h3>الطلب الحالي</h3><div id="cart"></div><div class="total">الإجمالي: <span id="ct">0</span> جنيه</div><button class="green" style="width:100%" onclick="sendOrder()">تأكيد الطلب</button></div></section>
-<section id="sales" class="page"><div class="card"><h2>المبيعات</h2><div id="sales"></div></div></section>
-<section id="expenses" class="page"><div class="card"><h2>إضافة مصروف</h2><input id="et" placeholder="مثال: كهرباء، إيجار، خامات"><input id="ea" type="number" min="0" placeholder="المبلغ"><button class="primary" style="width:100%" onclick="addExpense()">حفظ المصروف</button></div><div class="card"><h3>المصروفات</h3><div id="elist"></div></div></section>
-<section id="shifts" class="page"><div class="card"><h2>الوردية</h2><div id="shift"></div></div><div class="card"><h3>سجل الورديات</h3><div id="shiftList"></div></div></section>
-<script>
-let products=[],orders=[],expenses=[],shifts=[],cart=[];const $=x=>document.getElementById(x),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function api(u,o={}){let r=await fetch(u,{headers:{'Content-Type':'application/json'},...o}),d=await r.json();if(!r.ok)throw Error(d.error||'حدث خطأ');return d}
-async function load(){[products,orders,expenses,shifts]=await Promise.all([api('/api/products'),api('/api/orders'),api('/api/expenses'),api('/api/shifts')]);render()}
-function go(id){document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));$(id).classList.add('on');document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));$('n'+id).classList.add('on');render()}
-function render(){
-let sales=orders.reduce((a,o)=>a+o.total,0),exp=expenses.reduce((a,e)=>a+e.amount,0);
-$('dash').innerHTML=`<div class="stat">الأصناف: <b>${products.length}</b></div><div class="stat">المخزون: <b>${products.reduce((a,p)=>a+p.stock,0)}</b></div><div class="stat">الطلبات: <b>${orders.length}</b></div><div class="stat">المبيعات: <b>${sales.toFixed(2)} ج</b></div><div class="stat">المصروفات: <b>${exp.toFixed(2)} ج</b></div><div class="stat">صافي الربح: <b class="profit">${(sales-exp).toFixed(2)} ج</b></div><div class="stat">منخفض المخزون: <b class="warn">${products.filter(p=>p.stock<=p.low_stock).length}</b></div>`;
-$('plist').innerHTML=products.map(p=>`<div class="row"><div><b>${esc(p.name)}</b><div class="muted">السعر ${p.price} ج | المخزون ${p.stock} | تنبيه ${p.low_stock}</div></div><div class="actions"><button class="primary" onclick="editP(${p.id})">تعديل</button><button class="green" onclick="stock(${p.id})">+ مخزون</button><button class="red" onclick="delP(${p.id})">حذف</button></div></div>`).join('')||'<div class="empty">لا توجد أصناف</div>';
-$('op').innerHTML=products.filter(p=>p.stock>0).map(p=>`<option value="${p.id}">${esc(p.name)} — ${p.price} ج — متاح ${p.stock}</option>`).join('')||'<option>لا يوجد مخزون</option>';
-let total=0;$('cart').innerHTML=cart.map((x,i)=>{let t=x.price*x.qty;total+=t;return `<div class="row"><span>${esc(x.name)} × ${x.qty}</span><b>${t} ج</b><button class="red" onclick="cart.splice(${i},1);render()">حذف</button></div>`}).join('')||'<div class="empty">الطلب فارغ</div>';$('ct').textContent=total;
-$('sales').innerHTML=orders.map(o=>`<div class="card"><div class="row"><b>طلب #${o.id}</b><b>${o.total} ج</b></div><div class="muted">${o.created_at}</div><div>${o.items.map(i=>esc(i.product_name)+' × '+i.quantity).join(' — ')}</div></div>`).join('')||'<div class="empty">لا توجد مبيعات</div>';
-$('elist').innerHTML=expenses.map(e=>`<div class="row"><span><b>${esc(e.title)}</b><div class="muted">${e.created_at}</div></span><span>${e.amount} ج <button class="red" onclick="delE(${e.id})">حذف</button></span></div>`).join('')||'<div class="empty">لا توجد مصروفات</div>';
-let open=shifts.find(s=>s.status==='open');$('shift').innerHTML=open?`<p>الوردية #${open.id} مفتوحة — بدأت بكاش ${open.start_cash} ج</p><input id="actual" type="number" min="0" placeholder="الكاش الفعلي عند الإغلاق"><button class="red" style="width:100%" onclick="closeShift(${open.id})">إغلاق الوردية</button>`:`<input id="start" type="number" min="0" placeholder="الكاش الموجود أول الوردية"><button class="green" style="width:100%" onclick="openShift()">فتح وردية</button>`;
-$('shiftList').innerHTML=shifts.map(s=>`<div class="row"><span>وردية #${s.id}<div class="muted">${s.opened_at} ${s.closed_at?'→ '+s.closed_at:''}</div></span><b>${s.status==='open'?'مفتوحة':'مغلقة'}</b></div>`).join('')||'<div class="empty">لا توجد ورديات</div>';
-}
-async function addP(){try{await api('/api/products',{method:'POST',body:JSON.stringify({name:$('pn').value,price:+$('pp').value,stock:+$('ps').value,low_stock:+$('pl').value})});$('pn').value=$('pp').value=$('ps').value='';await load();alert('تم حفظ الصنف')}catch(e){alert(e.message)}}
-async function editP(id){let p=products.find(x=>x.id===id),n=prompt('اسم الصنف',p.name),pr=prompt('السعر',p.price),st=prompt('المخزون',p.stock),lo=prompt('حد التنبيه',p.low_stock);if([n,pr,st,lo].some(x=>x===null))return;try{await api('/api/products/'+id,{method:'PUT',body:JSON.stringify({name:n,price:+pr,stock:+st,low_stock:+lo})});load()}catch(e){alert(e.message)}}
-async function stock(id){let n=prompt('كمية الإضافة','1');if(n===null)return;try{await api('/api/products/'+id+'/stock',{method:'POST',body:JSON.stringify({amount:+n})});load()}catch(e){alert(e.message)}}
-async function delP(id){if(!confirm('حذف الصنف؟'))return;try{await api('/api/products/'+id,{method:'DELETE'});load()}catch(e){alert(e.message)}}
-function addCart(){let id=+$('op').value,q=+$('oq').value,p=products.find(x=>x.id===id);if(!p||q<1)return;let x=cart.find(x=>x.id===id),c=x?x.qty:0;if(c+q>p.stock)return alert('المخزون غير كافٍ');if(x)x.qty+=q;else cart.push({id:p.id,name:p.name,price:p.price,qty:q});render()}
-async function sendOrder(){if(!cart.length)return alert('الطلب فارغ');try{await api('/api/orders',{method:'POST',body:JSON.stringify({items:cart.map(x=>({product_id:x.id,quantity:x.qty}))})});cart=[];await load();alert('تم تسجيل الطلب')}catch(e){alert(e.message)}}
-async function addExpense(){try{await api('/api/expenses',{method:'POST',body:JSON.stringify({title:$('et').value,amount:+$('ea').value})});$('et').value=$('ea').value='';load()}catch(e){alert(e.message)}}
-async function delE(id){if(confirm('حذف المصروف؟')){await api('/api/expenses/'+id,{method:'DELETE'});load()}}
-async function openShift(){try{await api('/api/shifts/open',{method:'POST',body:JSON.stringify({start_cash:+$('start').value})});load()}catch(e){alert(e.message)}}
-async function closeShift(id){try{let r=await api('/api/shifts/'+id+'/close',{method:'POST',body:JSON.stringify({actual_cash:+$('actual').value})});load();alert(`المتوقع: ${r.expected} ج\\nالفعلي: ${r.actual} ج\\nالفرق: ${r.difference} ج`)}catch(e){alert(e.message)}}
-load().catch(e=>alert('تعذر الاتصال بالـ Backend: '+e.message));
-</script></body></html>
+existing.price = price;
+        existing.stock += stock;
+        alert(`تم تحديث مخزون (${name})، الإجمالي الجديد: ${existing.stock}`);
+      } else {
+        db.menu.push({ id: Date.now(), name, price, stock });
+      }
+
+      document.getElementById('itemName').value = '';
+      document.getElementById('itemPrice').value = '';
+      document.getElementById('itemStock').value = '';
+      
+      saveData();
+      renderMenu();
+    }
+
+    function deleteMenuItem(id) {
+      if (confirm('هل أنت تأكد من حذف هذا الصنف بالكامل من المنيو والمخزون؟')) {
+        db.menu = db.menu.filter(m => m.id !== id);
+        saveData();
+        renderMenu();
+      }
+    }
+
+    // --- Reports & Backup ---
+    function renderReports() {
+      document.getElementById('dailySales').innerText = db.sales.total;
+      document.getElementById('ordersCount').innerText = db.sales.count;
+    }
+
+    function resetDailySales() {
+      if (confirm('هل أنت تأكد من بدء يوم جديد وتصفير إجمالي مبيعات اليوم؟')) {
+        db.sales = { total: 0, count: 0 };
+        saveData();
+      }
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(db)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = cafe_backup_${new Date().toISOString().slice(0,10)}.json;
+      a.click();
+    }
+
+    function importData() {
+      const fileInput = document.getElementById('importFile');
+      if (!fileInput.files.length) return alert('اختر ملف Backup أولاً');
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          db = JSON.parse(e.target.result);
+          saveData();
+          location.reload();
+        } catch(err) {
+          alert('ملف غير صالح!');
+        }
+      };
+      reader.readAsText(fileInput.files[0]);
+    }
+
+    // --- Register Service Worker ---
+    function registerSW() {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./service-worker.js').catch(err => console.log(err));
+      }
+    }
+  </script>
+</body>
+</html>
